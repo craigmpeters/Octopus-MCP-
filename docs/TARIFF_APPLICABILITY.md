@@ -21,6 +21,14 @@ The `minutes_with_multiple_distinct_values` count measures how long two or more 
 
 The schema describes the response as rates applicable to an account and meter point over a time period. Verify the semantics against a known tariff change or charging period and corroborate the units and VAT basis with Octopus before using the values in a cost calculation. The aggregate output contains no meter identifiers, tokens, raw prices, or individual interval timestamps.
 
+`minutes_by_distinct_value_count` breaks the whole UK day into durations by the number of distinct numeric values active at each instant. Key `0` means no valid candidate, `1` means one numeric candidate, and higher keys mean unresolved alternatives. Durations are minutes and can be fractional; their sum equals `minutes_in_day`, including on clock-change days. Equal numeric values count once even when several rows publish them. Zero-duration entries are omitted. These counts describe only the first page when `has_more_pages` is true. One candidate does not establish its units, VAT basis or billing applicability.
+
+## Next verification
+
+Run the diagnostic for a known charging day and a comparable day without charging, retaining only the aggregate summaries. Check `has_more_pages` and invalid-row counts before interpreting coverage. Compare the candidate-count durations to see whether ambiguity persists throughout both days. This comparison cannot identify which value was billed.
+
+To resolve that ambiguity, corroborate rate precedence, currency scale, VAT treatment and any dispatch relationship with documented Octopus semantics and an itemised bill for a known period. The existing `billing` and `statement_transactions` tools can supply account evidence, but their amounts and coverage need independent unit and tax verification before reconciliation. Keep that evidence private. Do not expose `applicableRates` as a resolved MCP price until these semantics are verified.
+
 ## Live check on 18 November 2026
 
 An authenticated query for one UK day returned four rows on a single page. All four intersected the day and had valid bounds and values. There were two distinct values and zero 30-minute rows. The union of the returned intervals covered all 1,440 minutes, and three rows started before an earlier row ended.

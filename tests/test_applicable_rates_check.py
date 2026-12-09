@@ -45,6 +45,7 @@ def test_check_uses_configured_account_and_prints_aggregate_only(monkeypatch, ca
         'half_hour_rows_intersecting_day': 2, 'distinct_values_in_day': 1, 'rows_outside_day': 1,
         'rows_missing_valid_bounds_or_value': 1, 'overlapping_rows_in_day': 1,
         'minutes_with_multiple_distinct_values': 0, 'covered_minutes_in_day': 45, 'minutes_in_day': 1500,
+        'minutes_by_distinct_value_count': {'0': 1455, '1': 45},
     }
     assert not captured.err
     assert str(requests[1].url) == str(requests[2].url) == server.GRAPHQL_API
@@ -98,3 +99,27 @@ def test_distinct_value_overlap_counts_each_minute_once_within_window():
     }
     summary = check.summarize(page, start, end)
     assert summary['minutes_with_multiple_distinct_values'] == 60
+    assert summary['minutes_by_distinct_value_count'] == {'1': 1380, '2': 40, '3': 20}
+
+
+@pytest.mark.parametrize('day,minutes', [
+    ('2025-03-30', 1380), ('2025-10-26', 1500), ('2026-01-01', 1440),
+])
+def test_candidate_counts_include_uncovered_dst_day(day, minutes):
+    start, end = server.uk_date_window(day, day)
+    summary = check.summarize({'edges': [], 'pageInfo': {'hasNextPage': False}}, start, end)
+    assert summary['minutes_by_distinct_value_count'] == {'0': minutes}
+
+
+def test_equal_prices_and_touching_endpoints_are_one_candidate():
+    start, end = server.uk_date_window('2026-01-01', '2026-01-01')
+    rows = [
+        ('2026-01-01T00:00Z', '2026-01-01T12:00Z', '1'),
+        ('2026-01-01T00:00Z', '2026-01-01T12:00Z', '1.00'),
+        ('2026-01-01T12:00Z', '2026-01-02T00:00Z', '2'),
+    ]
+    summary = check.summarize({
+        'edges': [{'node': {'validFrom': a, 'validTo': b, 'value': v}} for a, b, v in rows],
+        'pageInfo': {'hasNextPage': False},
+    }, start, end)
+    assert summary['minutes_by_distinct_value_count'] == {'1': 1440}
