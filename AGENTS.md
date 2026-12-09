@@ -1,6 +1,6 @@
 # Working on Octopus MCP
 
-Maintain a private, read-only source of Octopus household data. Clients use the returned intervals, units and published rates for pricing and simulation. Start with the [architecture](docs/ARCHITECTURE.md), [accepted decisions](docs/DECISIONS.md) and [current roadmap](docs/ROADMAP.md).
+Maintain a private, read-only source of Octopus household data. Connect only to Octopus APIs; do not add Home Assistant or other external telemetry adapters or validation dependencies. Clients use the returned intervals, units and published rates for pricing and simulation. Start with the [architecture](docs/ARCHITECTURE.md), [accepted decisions](docs/DECISIONS.md) and [current roadmap](docs/ROADMAP.md).
 
 ## Set up and verify
 
@@ -25,7 +25,7 @@ Tests use synthetic fixtures and mocked upstream calls. They run without an Octo
 
 ## Prioritized follow-up work
 
-Use the [roadmap](docs/ROADMAP.md) to pick the next tariff applicability, telemetry or simulation task. The [architecture](docs/ARCHITECTURE.md#credentials-requests-and-failures) documents the REST limits shared across pages and rate categories.
+Use the [roadmap](docs/ROADMAP.md) to pick the next Octopus tariff applicability, charging-data or client-simulation input task. The [architecture](docs/ARCHITECTURE.md#credentials-requests-and-failures) documents the REST limits shared across pages and rate categories.
 
 The roadmap records the [live multi-day consumption checks](docs/ROADMAP.md#live-multi-day-validation-2026-11-18) for electricity import, electricity export and gas.
 
