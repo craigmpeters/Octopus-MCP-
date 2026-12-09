@@ -25,9 +25,11 @@ The schema describes the response as rates applicable to an account and meter po
 
 ## Next verification
 
-Run the diagnostic for a known charging day and a comparable day without charging, retaining only the aggregate summaries. Check `has_more_pages` and invalid-row counts before interpreting coverage. Compare the candidate-count durations to see whether ambiguity persists throughout both days. This comparison cannot identify which value was billed.
+The operator supplied two updated aggregate summaries on 9 December 2026, one explicitly for 12 November 2026 and one without a confirmed date. Both returned four valid rows, no further pages, and two distinct values throughout all 1,440 minutes (`minutes_by_distinct_value_count: {"2": 1440}`). Neither summary had gaps or invalid rows. Charging/non-charging classification was not independently established, and the summaries do not disclose whether the actual price values matched between days. More date-only candidate counts cannot identify which value was billed.
 
 To resolve that ambiguity, corroborate rate precedence, currency scale, VAT treatment and any dispatch relationship with documented Octopus semantics and an itemised bill for a known period. The existing `billing` and `statement_transactions` tools can supply account evidence, but their amounts and coverage need independent unit and tax verification before reconciliation. Keep that evidence private. Do not expose `applicableRates` as a resolved MCP price until these semantics are verified.
+
+The new Intelligent tools passed authenticated live MCP calls on 9 December 2026, but both planned and completed dispatch lists were empty and smart control was reported unavailable. These results provide no dispatch intervals to resolve the rate ambiguity. See the [live validation note](ROADMAP.md#live-intelligent-validation-2026-12-09).
 
 ## Live check on 18 November 2026
 

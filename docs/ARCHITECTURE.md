@@ -11,7 +11,7 @@ flowchart LR
     Local[Local MCP client] --> Host
     Host --> Service["FastMCP /mcp · container port 8000"]
     Service -->|Account, consumption, products and rates| REST[Octopus REST API]
-    Service -->|Token exchange, gas units and billing| Kraken[Kraken GraphQL API]
+    Service -->|Token exchange, gas units, billing and Intelligent data| Kraken[Kraken GraphQL API]
 ```
 
 The tunnel is configured separately by the operator. Compose publishes the container's `0.0.0.0:8000` listener on `127.0.0.1:8765`. FastMCP serves stateless Streamable HTTP with JSON responses. The application has no caller authentication. Any caller with network access to the listener can use the configured account, including peers that can reach the container directly. Meter ownership checks limit the selected meter to that account. The deployment guide covers tunnel setup and verification. [README](../README.md)
@@ -40,7 +40,7 @@ Electricity consumption is in kWh. Gas readings retain the reported unit where a
 
 ### Credentials, requests and failures
 
-The process reads `OCTOPUS_ACCOUNT_NUMBER` and `OCTOPUS_API_KEY` at startup. REST GETs use HTTP Basic authentication against the Octopus API. For gas metadata, the service posts the key to the fixed Kraken GraphQL token endpoint, then sends the returned token in the Authorization header to that same endpoint to query the account. This token exchange supports read-only energy queries.
+The process reads `OCTOPUS_ACCOUNT_NUMBER` and `OCTOPUS_API_KEY` at startup. REST GETs use HTTP Basic authentication against the Octopus API. For gas metadata, billing and Intelligent data, the service posts the key to the fixed Kraken GraphQL token endpoint, then sends the returned token in the Authorization header to that same endpoint. This token exchange supports read-only energy queries.
 
 Each tool call reuses one HTTPX client for its REST requests, including the account lookup for consumption and all rate categories for a tariff. REST pagination permits up to 20 pages per collection and 40 requests per call. The client streams uncompressed JSON and permits up to 2 MiB per response and 8 MiB across the call. It checks a 45-second REST budget before requests and as headers and body chunks arrive. Each request starts with an HTTPX operation timeout of at most 30 seconds, reduced to the remaining budget. A blocking operation can run until its configured timeout before the next budget check. Gas metadata uses separate GraphQL requests with 30-second HTTPX operation timeouts.
 
