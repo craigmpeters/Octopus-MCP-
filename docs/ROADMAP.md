@@ -37,6 +37,8 @@ The private deployment successfully queried Kraken's `applicableRates` for its e
 ## Phase 3 — PR #4: Solar and EV insights
 **Priority:** High. **Status:** In progress. Separate electricity import and export readings and the export tariff's published rate passed a live check.
 
+`intelligent_devices` and `intelligent_dispatches` add read-only Kraken device discovery and dispatch retrieval. The public schema verified on 9 December 2026 exposes `devices(accountNumber: String!)`, `flexPlannedDispatches(deviceId: String!)` and `completedDispatches(accountNumber: String!)`. Completed dispatches are account-wide and documented as 12 hours behind; `delta` is kWh with negative import. Mocked transport tests cover account/device boundaries and unavailable data. Authenticated deployment validation remains outstanding, including the household's broken charger integration. Dispatches do not resolve billed-rate precedence or the ordinary off-peak schedule.
+
 - Provide separate import and export readings and verified export rates for client calculations.
 - Add optional read-only Home Assistant adapter with explicit entity mapping and protected credentials.
 - Use solar generation telemetry to estimate self-consumption; reconcile sampling intervals and energy units.

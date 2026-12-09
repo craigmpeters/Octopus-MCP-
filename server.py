@@ -669,5 +669,99 @@ def billing(meter_point: str | None = None, day: str | None = None, agreement_id
             'amount_basis': 'Upstream netAmount; currency scale and final billed rate unverified.'}
 
 
+INTELLIGENT_DEVICES = '''query IntelligentDevices($account: String!) {
+  devices(accountNumber: $account) {
+    id deviceType isSimulated status { currentState } __typename
+    ... on SmartFlexVehicle { make model }
+    ... on SmartFlexChargePoint { make model }
+  }
+}'''
+PLANNED_DISPATCHES = '''query PlannedDispatches($device: String!) {
+  flexPlannedDispatches(deviceId: $device) { start end type energyAddedKwh }
+}'''
+COMPLETED_DISPATCHES = '''query CompletedDispatches($account: String!) {
+  completedDispatches(accountNumber: $account) {
+    start end delta meta { source location }
+  }
+}'''
+
+
+def intelligent_device_rows(token):
+    data = graphql_request(INTELLIGENT_DEVICES, {'account': ACCOUNT}, token)
+    rows = data.get('devices')
+    if not isinstance(rows, list) or any(
+            not isinstance(row, dict) or not isinstance(row.get('id'), str) or not row['id']
+            for row in rows):
+        raise ValueError('Kraken did not return a valid Intelligent device list.')
+    return [{key: row.get(key) for key in (
+        'id', 'deviceType', 'isSimulated', 'status', '__typename', 'make', 'model')} for row in rows]
+
+
+@mcp.tool()
+def intelligent_devices():
+    """Read configured-account Intelligent devices and reported integration state.
+
+    An empty list does not establish eligibility or a working charger connection.
+    State freshness is unknown; this tool cannot control charging.
+    """
+    rows = intelligent_device_rows(graphql_token())
+    return {'status': 'ok' if rows else 'empty', 'source': 'Kraken devices',
+            'retrieved_at': datetime.now(timezone.utc).isoformat(), 'devices': rows,
+            'state_freshness': 'unknown'}
+
+
+def dispatch_section(query, variables, field, token, scope):
+    try:
+        data = graphql_request(query, variables, token)
+        rows = data.get(field)
+        if rows is None:
+            return {'status': 'unavailable', 'scope': scope, 'records': None}
+        if not isinstance(rows, list):
+            raise ValueError
+        records = []
+        fields = ('start', 'end', 'type', 'energyAddedKwh') if field == 'flexPlannedDispatches' else (
+            'start', 'end', 'delta', 'meta')
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError
+            start = parse_api_datetime(row.get('start'))
+            end = parse_api_datetime(row.get('end'))
+            if start is None or end is None or end <= start:
+                raise ValueError
+            records.append({key: row.get(key) for key in fields})
+        return {'status': 'ok' if records else 'empty', 'scope': scope, 'records': records}
+    except ValueError:
+        return {'status': 'unavailable', 'scope': scope, 'records': None}
+
+
+@mcp.tool()
+def intelligent_dispatches(device_id: str):
+    """Read current planned device slots and account-wide completed dispatches.
+
+    Get device_id from intelligent_devices. Upstream controls the returned time
+    horizon. Empty/unavailable data is not proof of no charging or no discount.
+    Completed dispatches lag by 12 hours per Kraken's schema. Dispatches are not
+    meter readings or confirmation of billed off-peak rates.
+    """
+    if not isinstance(device_id, str) or not device_id.strip() or len(device_id) > 256:
+        raise ValueError('Provide a device_id from intelligent_devices.')
+    token = graphql_token()
+    devices = intelligent_device_rows(token)
+    selected = next((row for row in devices if row['id'] == device_id), None)
+    if selected is None:
+        raise ValueError('The device does not belong to the configured account device list.')
+    planned = dispatch_section(PLANNED_DISPATCHES, {'device': device_id},
+                               'flexPlannedDispatches', token, 'selected_device')
+    completed = dispatch_section(COMPLETED_DISPATCHES, {'account': ACCOUNT},
+                                 'completedDispatches', token, 'configured_account')
+    return {'source': 'Kraken flexPlannedDispatches / completedDispatches',
+            'retrieved_at': datetime.now(timezone.utc).isoformat(), 'device': selected,
+            'state_freshness': 'unknown', 'planned': planned, 'completed': completed,
+            'time_horizon': 'upstream_defined; not a complete historical search',
+            'completed_delay_hours': 12,
+            'billing_applicability': 'unverified',
+            'energy_basis': 'energyAddedKwh is planned kWh; completed delta is kWh, negative for import'}
+
+
 if __name__ == '__main__':
     mcp.run(transport='streamable-http')
