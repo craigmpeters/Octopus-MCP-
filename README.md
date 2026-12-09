@@ -55,6 +55,12 @@ Pass the `id` of a `STATEMENT` from `billing(month=...)` to `statement_transacti
 
 To find EV charging entries, search each transaction’s `title`, `note`, and `reasonCode` for “Electroverse” and “Electric Juice”, ignoring case. Report the transaction kind, posting date, statement issue date, and available net, tax, or gross amount in minor currency units. Payments may have only a net amount. Check `isReversed` when Kraken supplies it. A posting date can differ from the charging session date.
 
+### Check billing from the Docker host
+
+Run `docker exec octopusmcp python /app/check_billing.py YYYY-MM` with a month when you expect an issued statement. The check uses the container's existing Octopus configuration and calls Kraken directly. It reports bill and transaction counts without printing account numbers, statement IDs, amounts, or transaction descriptions.
+
+The check follows up to ten bill pages to find the first statement in Kraken's response order, then follows up to ten transaction pages for that statement. `bill_search_complete` tells you whether the bill search reached its last page. `transaction_check` reports whether the transaction lookup completed, hit its page limit, or had no statement to query. An empty transaction result can still confirm that the lookup succeeded. Use the ChatGPT connection separately to verify the Secure MCP Tunnel.
+
 ## Estimate export credit
 
 1. Use `list_meters` to find the electricity export supply point, then call `consumption` for its meter and the desired UK dates. Check `coverage` before calculating a total. Keep any import readings separate.
