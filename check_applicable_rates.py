@@ -66,9 +66,11 @@ def summarize(connection, start, end):
             covered_end = interval_end
 
     distinct_overlap = timedelta()
+    minutes_by_candidates = Counter()
     active = Counter()
     previous = start
     for boundary, deltas in sorted(changes.items()):
+        minutes_by_candidates[len(active)] += (boundary - previous).total_seconds() / 60
         if len(active) > 1:
             distinct_overlap += boundary - previous
         for value, delta in deltas.items():
@@ -76,6 +78,7 @@ def summarize(connection, start, end):
             if active[value] == 0:
                 del active[value]
         previous = boundary
+    minutes_by_candidates[len(active)] += (end - previous).total_seconds() / 60
 
     return {
         'rows_on_first_page': len(edges),
@@ -89,6 +92,10 @@ def summarize(connection, start, end):
         'minutes_with_multiple_distinct_values': distinct_overlap.total_seconds() / 60,
         'covered_minutes_in_day': covered.total_seconds() / 60,
         'minutes_in_day': (end - start).total_seconds() / 60,
+        'minutes_by_distinct_value_count': {
+            str(count): minutes for count, minutes in sorted(minutes_by_candidates.items())
+            if minutes > 0
+        },
     }
 
 
