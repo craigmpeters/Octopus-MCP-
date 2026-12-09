@@ -2,11 +2,11 @@
 
 This roadmap is prioritized, not a claim of completed features. Each phase should be a separately reviewable PR or small series of PRs.
 
-## Selected next task — Home Assistant solar-generation telemetry
+## Scope and next task — Octopus charging-session history
 
-Start the optional read-only Home Assistant adapter with explicitly mapped solar-generation energy entities. Existing import/export readings provide the grid side of solar and battery analysis; measured generation is the next missing input. See the [implementation plan](HOME_ASSISTANT_TELEMETRY.md). Charger energy can follow when a suitable entity is verified. This task does not depend on restoring the Octopus charger connection.
+This service connects only to Octopus APIs. Home Assistant adapters, credentials and validation dependencies are out of scope, as clarified by the owner on 9 December 2026. PR #30 was closed unmerged. See [ADR-009](DECISIONS.md#adr-009--octopus-only-service).
 
-Before deployment, establish the available generation entities, their units and history, and a private server-to-Home-Assistant connection with a protected credential. Keep entity IDs and credentials out of Git. The first adapter PR should cover allowlisted reads, bounded history and explicit data-quality results. Client calculations and device controls remain outside this task. Tariff applicability remains open pending independent rate and billing evidence.
+Next, investigate Kraken's device charging-session history: verify query arguments, pagination, available time bounds and energy semantics before proposing a read-only MCP tool. Device/dispatch access already works, but empty dispatch lists do not establish historical charging coverage. A broken charger integration may also leave session history empty or incomplete. Do not infer charging, missing energy or billed rates from absent records. This is an investigation target, not a claim that the account has session history.
 
 ## Phase 0 — Baseline and deployment validation
 **Status:** Existing minimal implementation; live validation incomplete.
@@ -46,9 +46,9 @@ The private deployment successfully queried Kraken's `applicableRates` for its e
 `intelligent_devices` and `intelligent_dispatches` add read-only Kraken device discovery and dispatch retrieval. The public schema verified on 9 December 2026 exposes `devices(accountNumber: String!)`, `flexPlannedDispatches(deviceId: String!)` and `completedDispatches(accountNumber: String!)`. Completed dispatches are account-wide and documented as 12 hours behind; `delta` is kWh with negative import. Mocked transport tests cover account/device boundaries and unavailable data. Authenticated calls through the refreshed MCP connection passed on 9 December 2026; see the validation note below. Dispatches do not resolve billed-rate precedence or the ordinary off-peak schedule.
 
 - Provide separate import and export readings and verified export rates for client calculations.
-- Add optional read-only Home Assistant adapter with explicit entity mapping and protected credentials.
-- Use solar generation telemetry to estimate self-consumption; reconcile sampling intervals and energy units.
-- Add EV charging energy from verified charger telemetry and Octopus device/dispatch data where officially supported.
+- Retrieve additional solar or EV evidence only where Octopus exposes it through verified read-only APIs.
+- Leave generation and self-consumption unknown when Octopus lacks source data; clients may combine separately obtained inputs outside this service.
+- Add EV charging energy from verified Octopus session/device/dispatch data where supported.
 - **Done when:** solar and EV cost analyses distinguish measured values from inferred/estimated values.
 
 A live MCP check for 8–14 November 2026 returned 336 complete import readings and 336 complete export readings from separate requests. The export agreement covered the sample window and matched the product's published regional variant. Exactly one published standard unit rate covered every export reading. This check covered one agreement and verified the published prices used for an estimate. [Export estimate workflow](../README.md#estimate-export-credit)
@@ -65,12 +65,12 @@ A live MCP check for 8–14 November 2026 returned 336 complete import readings 
 
 - Suggest cheapest charging windows, tariff switching opportunities and solar/battery strategies.
 - Add data-quality alerts and bill-audit checks where supported.
-- Consider Home Assistant device control only after a separate security/authorization ADR; no implicit control.
+- Device control and connections to non-Octopus services are out of scope.
 
 ## Open questions / dependencies
 
-- Which EV model is present, and which Home Assistant entities measure charger kWh? Charge-point registration discovery has passed; retain its identifying details privately.
-- Which solar inverter/integration is installed, and does HA expose reliable generation and export data?
+- Which EV model is present, and does Octopus expose useful charging-session energy? Charge-point registration discovery has passed; retain identifying details privately.
+- Does Octopus expose any generation data beyond grid-export readings? If not, leave generation unknown in this service.
 - Which Octopus tariff(s), regional tariff codes and export arrangements apply?
 - When the charger connection is restored, do non-empty planned/completed dispatches match independently known charging activity? Authenticated query access has passed, but charging data and billed applicability remain unverified.
 - What battery candidates, installed prices and usable capacities should be modelled?

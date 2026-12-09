@@ -17,7 +17,7 @@ Build a personal, read-only-first Octopus Energy MCP service that helps answer:
 - Solar panels: installed.
 - Home battery: planned, not yet installed.
 - Electric vehicle: yes. Octopus charge-point discovery passed a live check, but smart control was reported unavailable. Keep device-specific details in private configuration.
-- Home Assistant: yes; available entities and integrations not yet established.
+- Service scope: Octopus APIs only. Home Assistant is not integrated or required for validation.
 - Location: United Kingdom. Do not assume a specific electricity distribution region, postcode, meter identifiers or tariff.
 - Never commit Octopus credentials, account numbers, MPANs/MPRNs, meter serials, Home Assistant tokens or private entity data.
 
@@ -29,7 +29,7 @@ Build a personal, read-only-first Octopus Energy MCP service that helps answer:
 - `tariff_rates` currently reads standard unit rates and standing charges only; it is **not** a complete tariff comparison engine.
 - Docker deployment via GHCR on OpenMediaVault, accessed privately using an OpenAI Secure MCP Tunnel.
 - Targeted live checks have passed for multi-day import/export/gas consumption, published tariff discovery, an export-rate sample, and Intelligent device/dispatch query access. Empty dispatch results do not verify charging activity or billed prices. See [dated validation evidence and limitations](ROADMAP.md).
-- Existing implementation must be checked against current `main` before making assumptions. Home Assistant telemetry is the [selected next task](HOME_ASSISTANT_TELEMETRY.md); its adapter is not implemented.
+- Existing implementation must be checked against current `main` before making assumptions. The next task is investigating Octopus charging-session history; see the [roadmap](ROADMAP.md).
 
 ## Source of truth and working method
 
@@ -45,7 +45,7 @@ Build a personal, read-only-first Octopus Energy MCP service that helps answer:
 
 - MCP provides reusable data and its provenance. ChatGPT, Jupyter or another client performs cost calculations, comparisons and simulations using that data.
 - Octopus import/export meter data does **not** directly measure solar generation or EV charging consumption.
-- Home Assistant can provide supplementary telemetry **only if relevant entities exist** and are configured.
+- Connections to Home Assistant and other non-Octopus sources are out of scope. Clients may combine separately obtained inputs outside this service.
 - Intelligent Octopus dispatch and other special charging adjustments require supported, verified data sources; standard tariff rates alone are insufficient.
 - A published Octopus tariff is not necessarily available or eligible for the household.
 - Gas meter readings may use volume units; conversion to kWh requires appropriate conversion parameters and assumptions.

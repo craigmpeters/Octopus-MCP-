@@ -18,7 +18,7 @@ Keep the MCP service private behind the Secure MCP Tunnel, not publicly exposed 
 Expose source readings, tariff agreements, published rates and applicable time windows through MCP. Preserve provenance, units, VAT basis, validity dates and data gaps. The server can validate and normalize records for reuse. ChatGPT, Jupyter or another client can combine the inputs for pricing, comparison and simulations, with the calculation assumptions made explicit.
 
 ## ADR-004 — Octopus is billing data; Home Assistant is optional telemetry
-**Status:** Accepted (2026-11-17)
+**Status:** Superseded by ADR-009 (2026-12-09)
 
 Octopus provides account, import/export, gas and tariff data. Home Assistant can supplement solar generation, EV charger and future battery measurements if configured. Do not infer device-level energy consumption from whole-home import readings.
 
@@ -41,3 +41,10 @@ Keep compatibility with existing MCP tools where practical. Add automated tests 
 **Status:** Accepted (2026-11-17)
 
 Because the home battery is planned, first model candidate capacities, efficiency, charge/discharge power, solar surplus, tariff arbitrage and installed cost. Do not imply the battery already exists or present simulated savings as guaranteed.
+
+## ADR-009 — Octopus-only service
+**Status:** Accepted (2026-12-09), following the owner's explicit scope clarification. Supersedes ADR-004.
+
+The service connects only to Octopus APIs for account, meter, tariff, billing, device and charging data. Do not add Home Assistant or other telemetry adapters, credentials, entity mappings or validation dependencies. PR #30's Home Assistant adapter was closed without merging or deployment. Existing live Octopus checks remain valid without Home Assistant.
+
+Clients can combine separately obtained data outside this service. Where Octopus does not supply solar generation, device energy or other simulation inputs, report the limitation and leave the values unknown. Do not infer device-level energy from whole-home readings or treat missing data as zero.
