@@ -2,6 +2,12 @@
 
 This roadmap is prioritized, not a claim of completed features. Each phase should be a separately reviewable PR or small series of PRs.
 
+## Selected next task — Home Assistant solar-generation telemetry
+
+Start the optional read-only Home Assistant adapter with explicitly mapped solar-generation energy entities. Existing import/export readings provide the grid side of solar and battery analysis; measured generation is the next missing input. See the [implementation plan](HOME_ASSISTANT_TELEMETRY.md). Charger energy can follow when a suitable entity is verified. This task does not depend on restoring the Octopus charger connection.
+
+Before deployment, establish the available generation entities, their units and history, and a private server-to-Home-Assistant connection with a protected credential. Keep entity IDs and credentials out of Git. The first adapter PR should cover allowlisted reads, bounded history and explicit data-quality results. Client calculations and device controls remain outside this task. Tariff applicability remains open pending independent rate and billing evidence.
+
 ## Phase 0 — Baseline and deployment validation
 **Status:** Existing minimal implementation; live validation incomplete.
 
@@ -37,7 +43,7 @@ The private deployment successfully queried Kraken's `applicableRates` for its e
 ## Phase 3 — PR #4: Solar and EV insights
 **Priority:** High. **Status:** In progress. Separate electricity import and export readings and the export tariff's published rate passed a live check.
 
-`intelligent_devices` and `intelligent_dispatches` add read-only Kraken device discovery and dispatch retrieval. The public schema verified on 9 December 2026 exposes `devices(accountNumber: String!)`, `flexPlannedDispatches(deviceId: String!)` and `completedDispatches(accountNumber: String!)`. Completed dispatches are account-wide and documented as 12 hours behind; `delta` is kWh with negative import. Mocked transport tests cover account/device boundaries and unavailable data. Authenticated deployment validation remains outstanding, including the household's broken charger integration. Dispatches do not resolve billed-rate precedence or the ordinary off-peak schedule.
+`intelligent_devices` and `intelligent_dispatches` add read-only Kraken device discovery and dispatch retrieval. The public schema verified on 9 December 2026 exposes `devices(accountNumber: String!)`, `flexPlannedDispatches(deviceId: String!)` and `completedDispatches(accountNumber: String!)`. Completed dispatches are account-wide and documented as 12 hours behind; `delta` is kWh with negative import. Mocked transport tests cover account/device boundaries and unavailable data. Authenticated calls through the refreshed MCP connection passed on 9 December 2026; see the validation note below. Dispatches do not resolve billed-rate precedence or the ordinary off-peak schedule.
 
 - Provide separate import and export readings and verified export rates for client calculations.
 - Add optional read-only Home Assistant adapter with explicit entity mapping and protected credentials.
@@ -63,15 +69,21 @@ A live MCP check for 8–14 November 2026 returned 336 complete import readings 
 
 ## Open questions / dependencies
 
-- Which EV and charger models are present? Which Home Assistant entities measure charger kWh?
+- Which EV model is present, and which Home Assistant entities measure charger kWh? Charge-point registration discovery has passed; retain its identifying details privately.
 - Which solar inverter/integration is installed, and does HA expose reliable generation and export data?
 - Which Octopus tariff(s), regional tariff codes and export arrangements apply?
-- Are authenticated Octopus device/Intelligent dispatch APIs officially available for this account?
+- When the charger connection is restored, do non-empty planned/completed dispatches match independently known charging activity? Authenticated query access has passed, but charging data and billed applicability remain unverified.
 - What battery candidates, installed prices and usable capacities should be modelled?
 
 ## Rules for claiming completion
 
 Do not mark a phase complete because code was drafted. Require code review, passing CI, clear documentation, and (where relevant) live read-only verification with real data. Do not commit live API responses or private household identifiers.
+
+### Live Intelligent validation (2026-12-09)
+
+After the operator reported deploying PR #28 and refreshing the connection, both new tools were called through the private MCP connection. Device discovery returned device registrations, including a charge point. Its reported state was `SMART_CONTROL_NOT_AVAILABLE`; freshness remained unknown. The selected charge point's planned-dispatch query and the account-wide completed-dispatch query both succeeded with empty lists, rather than unavailable/error results.
+
+This validates authenticated discovery, ownership selection and both query paths through MCP. It does not validate non-empty dispatch records, historical completeness, actual charger connectivity or any billing-rate interpretation. Completed results carry the schema's 12-hour delay. The running container's image ID was not independently checked. No device identifiers or raw household responses are retained in this note.
 
 ### Live validation note (2026-11-17)
 

@@ -16,20 +16,20 @@ Build a personal, read-only-first Octopus Energy MCP service that helps answer:
 
 - Solar panels: installed.
 - Home battery: planned, not yet installed.
-- Electric vehicle: yes; vehicle and charger models not yet established.
+- Electric vehicle: yes. Octopus charge-point discovery passed a live check, but smart control was reported unavailable. Keep device-specific details in private configuration.
 - Home Assistant: yes; available entities and integrations not yet established.
 - Location: United Kingdom. Do not assume a specific electricity distribution region, postcode, meter identifiers or tariff.
 - Never commit Octopus credentials, account numbers, MPANs/MPRNs, meter serials, Home Assistant tokens or private entity data.
 
-## Existing baseline (as reviewed 2026-11-17)
+## Existing baseline (updated 2026-12-09)
 
-- Python FastMCP server in `server.py` with `list_meters`, `consumption`, `tariff_rates`, `tariff_products`, `tariff_product`, `tariff_dual_rates`, and `tariff_ev_rates`.
+- Python FastMCP server in `server.py` with meter/consumption and published tariff tools, monthly billing and statement transactions, plus `intelligent_devices` and `intelligent_dispatches`. See the [current tool surface](ARCHITECTURE.md#tool-surface).
 - Octopus REST API via `httpx`; electricity import/export and gas meters can appear in account discovery.
 - `consumption` accepts a selected meter point and serial number and fetches up to 31 inclusive UK calendar dates.
 - `tariff_rates` currently reads standard unit rates and standing charges only; it is **not** a complete tariff comparison engine.
 - Docker deployment via GHCR on OpenMediaVault, accessed privately using an OpenAI Secure MCP Tunnel.
-- Existing implementation must be checked against current `main` before making assumptions; live end-to-end consumption, export, gas and tariff-rate validation is not yet established.
-- A separate branch `feature/meter-reliability` was created for planned work. This documentation PR does not implement those changes.
+- Targeted live checks have passed for multi-day import/export/gas consumption, published tariff discovery, an export-rate sample, and Intelligent device/dispatch query access. Empty dispatch results do not verify charging activity or billed prices. See [dated validation evidence and limitations](ROADMAP.md).
+- Existing implementation must be checked against current `main` before making assumptions. Home Assistant telemetry is the [selected next task](HOME_ASSISTANT_TELEMETRY.md); its adapter is not implemented.
 
 ## Source of truth and working method
 
