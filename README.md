@@ -39,6 +39,20 @@ Use the MCP responses as inputs to calculations in ChatGPT or Jupyter. The serve
 
 Use the supply-point direction and meter-selection status returned by `list_meters`. If a supply point has multiple meter candidates, the account API does not provide enough physical meter validity data to identify the current one safely. Meter data can be late or incomplete. Data uses London calendar dates, including daylight saving transitions. Consumption responses identify agreements overlapping the requested dates. Electricity consumption is reported in kWh. Gas units are resolved for the selected meter using Kraken GraphQL `consumptionUnits`; SMETS1 data is documented as kWh and SMETS2 as m³. If the unit lookup fails or omits a historical meter, the unit remains explicitly unknown. No gas conversion is applied. Standard tariff rates do not fully model Intelligent Octopus dispatch or other special rates: costs are estimates, not bills. The API does not identify separate car consumption from the household meter. This version does not retrieve EV dispatch slots or real-time usage.
 
+### Read Intelligent Octopus devices and dispatches
+
+Call `intelligent_devices` to list device registrations, make/model, device type, simulation flag and Kraken's reported `status.currentState`. Then pass a returned `id` to `intelligent_dispatches(device_id=...)`. The server checks that the device belongs to the configured account before requesting dispatches. Re-registering a device changes its registration ID.
+
+`planned.records` contains device-specific `start`, `end`, `type` and `energyAddedKwh` values. `completed.records` contains **account-wide** `start`, `end`, `delta` and `meta` (source/location) values; these cannot be attributed to the selected charger from this response. Kraken describes completed dispatches as 12 hours behind, in reverse time order. `delta` is energy in kWh, with a negative value for import. Keep this sign and distinguish planned energy from completed dispatch energy and whole-house meter readings.
+
+Each dispatch section reports `ok`, `empty` or `unavailable`. Null data, query errors or invalid intervals produce `unavailable` with null records; successful empty lists remain `empty`. One failed dispatch query does not discard a successful result from the other. Device discovery failures remain tool errors. These queries have an upstream-defined time horizon and no date or pagination parameters; they cannot establish complete historical charging coverage.
+
+`retrieved_at` is the fetch time, not the last successful charger connection. State freshness remains unknown. A broken charger integration can leave registrations visible while dispatch data is empty, unavailable or stale. Neither an empty list nor a reported integration state proves that no charging occurred.
+
+These tools supply read-only evidence for Intelligent Octopus Go analysis. Dispatches do not establish the household's ordinary off-peak schedule, which rate was billed, or eligibility for a discount. Preserve dispatch types and source/location metadata, and corroborate applicability against tariff terms and bills. No charger settings or controls are exposed.
+
+After deployment and refreshing the ChatGPT connection, try: “Use `intelligent_devices`, then show planned and completed dispatches for my charger. Distinguish account-wide records and flag unavailable data.” An empty result can validate access while leaving charging activity unverified.
+
 ### Check monthly billing
 
 Ask `billing` for a `month` in `YYYY-MM` format, for example `{"month": "2026-10"}`. The tool lists bills issued to the configured Octopus account from 1 through 31 October inclusive. Each document retains its own coverage dates, which can cross calendar months. The search includes statements and invoices issued mid-month. An Electroverse bill can appear if Kraken exposes it as a billing document on this account. Documents billed separately by another provider are outside this search.
