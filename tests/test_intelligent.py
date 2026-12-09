@@ -112,3 +112,99 @@ def test_invalid_dispatch_data_is_not_reported_as_no_charging(upstream, rows):
     responses, _ = upstream
     responses['PlannedDispatches'] = {'flexPlannedDispatches': rows}
     assert server.intelligent_dispatches('charger')['planned']['status'] == 'unavailable'
+
+
+def session_page(upstream, edges=None, more=False, cursor=None):
+    responses, _ = upstream
+    responses['IntelligentDevices']['devices'][0]['__typename'] = 'SmartFlexChargePoint'
+    page = {'edges': [] if edges is None else edges,
+            'pageInfo': {'hasNextPage': more, 'endCursor': cursor}}
+    responses['ChargingSessions'] = {'devices': [{'id': 'charger', 'chargingSessions': page}]}
+    return page
+
+
+def test_session_energy_type_problems_and_timestamp_cursor(upstream):
+    record = {'__typename': 'SmartFlexChargingSession', 'start': '2026-11-12T22:00Z',
+              'end': '2026-11-12T23:00Z', 'energyAdded': {'value': '7.2', 'unit': 'KWH'},
+              'chargingType': 'BOOST', 'stateOfChargeChange': None, 'stateOfChargeFinal': '80',
+              'problems': [{'__typename': 'SyntheticProblem'}]}
+    session_page(upstream, [{'cursor': record['start'], 'node': record}], True, record['start'])
+    result = server.intelligent_charging_sessions('charger', before='2026-12-01T00:00Z')
+    assert result['records'][0]['energyAdded'] == record['energyAdded']
+    assert result['records'][0]['chargingType'] == 'BOOST'
+    assert result['records'][0]['problems'] == record['problems']
+    assert result['next_cursor'] == record['start']
+    request = upstream[1][-1]
+    assert str(request.url) == server.GRAPHQL_API
+    assert request.headers['Authorization'] == 'token'
+    assert json.loads(request.content)['variables'] == {
+        'account': 'account', 'device': 'charger', 'after': None, 'before': '2026-12-01T00:00Z'}
+
+
+def test_empty_page_can_have_more_and_is_not_complete_history(upstream):
+    session_page(upstream, more=True, cursor='2026-11-12T22:00Z')
+    result = server.intelligent_charging_sessions('charger')
+    assert result['status'] == 'empty'
+    assert result['next_cursor'] == '2026-11-12T22:00Z'
+    assert result['history_completeness'].startswith('unknown')
+
+
+def test_null_session_energy_is_preserved(upstream):
+    session_page(upstream, [{'cursor': '2026-11-12T22:00Z', 'node': {
+        'start': '2026-11-12T22:00Z', 'end': '2026-11-12T23:00Z', 'energyAdded': None}}])
+    assert server.intelligent_charging_sessions('charger')['records'][0]['energyAdded'] is None
+
+
+@pytest.mark.parametrize('after,before', [('bad', None), ('2026-01-01', None),
+    ('2026-01-02T00:00Z', '2026-01-01T00:00Z'), ('', None)])
+def test_session_bounds_rejected_before_network(upstream, after, before):
+    with pytest.raises(ValueError):
+        server.intelligent_charging_sessions('charger', after=after, before=before)
+    assert upstream[1] == []
+
+
+@pytest.mark.parametrize('device', ['foreign', 'charger'])
+def test_session_rejects_foreign_or_unsupported_registration(upstream, device):
+    with pytest.raises(ValueError):
+        server.intelligent_charging_sessions(device)
+    assert len(upstream[1]) == 2
+
+
+@pytest.mark.parametrize('page', [None, {}, {'edges': [], 'pageInfo': {'hasNextPage': True,
+    'endCursor': None}}, {'edges': [], 'pageInfo': {'hasNextPage': True,
+    'endCursor': '2026-01-01T00:00:00+00:00'}}])
+def test_session_bad_page_or_nonadvancing_cursor_fails(upstream, page):
+    session_page(upstream)
+    upstream[0]['ChargingSessions']['devices'][0]['chargingSessions'] = page
+    with pytest.raises(ValueError, match='incomplete charging-session'):
+        server.intelligent_charging_sessions('charger', after='2026-01-01T00:00Z')
+
+
+def test_session_null_connection_is_not_empty(upstream):
+    session_page(upstream)
+    upstream[0]['ChargingSessions'] = {'devices': []}
+    with pytest.raises(ValueError, match='incomplete charging-session'):
+        server.intelligent_charging_sessions('charger')
+
+
+def test_session_query_error_is_sanitized(upstream):
+    session_page(upstream)
+    upstream[0]['ChargingSessions'] = {'errors': [{'message': 'private upstream details'}]}
+    with pytest.raises(ValueError, match='^Unable to retrieve Octopus GraphQL metadata$'):
+        server.intelligent_charging_sessions('charger')
+
+
+@pytest.mark.parametrize('start,end', [('bad', '2026-01-02T00:00Z'),
+                                     ('2026-01-02T00:00Z', '2026-01-01T00:00Z')])
+def test_session_invalid_intervals_fail(upstream, start, end):
+    session_page(upstream, [{'cursor': '2026-01-01T00:00Z',
+                            'node': {'start': start, 'end': end, 'energyAdded': None}}])
+    with pytest.raises(ValueError, match='incomplete charging-session'):
+        server.intelligent_charging_sessions('charger')
+
+
+def test_session_target_identity_must_match(upstream):
+    session_page(upstream)
+    upstream[0]['ChargingSessions']['devices'][0]['id'] = 'foreign'
+    with pytest.raises(ValueError, match='incomplete charging-session'):
+        server.intelligent_charging_sessions('charger')

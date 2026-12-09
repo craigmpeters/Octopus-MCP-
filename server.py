@@ -763,5 +763,93 @@ def intelligent_dispatches(device_id: str):
             'energy_basis': 'energyAddedKwh is planned kWh; completed delta is kWh, negative for import'}
 
 
+CHARGING_SESSIONS = '''query ChargingSessions($account: String!, $device: String!,
+                                               $after: DateTime, $before: DateTime) {
+  devices(accountNumber: $account, deviceId: $device) {
+    id
+    ... on SmartFlexVehicle { chargingSessions(first: 100, after: $after, before: $before) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node { __typename start end stateOfChargeChange stateOfChargeFinal
+        energyAdded { value unit }
+        ... on SmartFlexChargingSession { chargingType: type problems { __typename } }
+      } }
+    } }
+    ... on SmartFlexChargePoint { chargingSessions(first: 100, after: $after, before: $before) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node { __typename start end stateOfChargeChange stateOfChargeFinal
+        energyAdded { value unit }
+        ... on SmartFlexChargingSession { chargingType: type problems { __typename } }
+      } }
+    } }
+  }
+}'''
+
+
+@mcp.tool()
+def intelligent_charging_sessions(device_id: str, after: str | None = None,
+                                  before: str | None = None):
+    """Read one page of Octopus charging-session history for an account-owned device.
+
+    Get device_id from intelligent_devices. after/before are aware ISO timestamps,
+    not UK calendar dates. Continue next_cursor as after, keeping device and before.
+    Missing history or energy is unknown, not zero. Sessions do not prove billed rates.
+    """
+    if not isinstance(device_id, str) or not device_id.strip() or len(device_id) > 256:
+        raise ValueError('Provide a device_id from intelligent_devices.')
+    for value in (after, before):
+        if value is not None:
+            if not isinstance(value, str) or not value or len(value) > 128:
+                raise ValueError('Session bounds must be timezone-aware ISO timestamps.')
+            try:
+                parse_api_datetime(value)
+            except ValueError:
+                raise ValueError('Session bounds must be timezone-aware ISO timestamps.') from None
+    if after is not None and before is not None and parse_api_datetime(after) >= parse_api_datetime(before):
+        raise ValueError('Session after must precede before.')
+    token = graphql_token()
+    devices = intelligent_device_rows(token)
+    selected = next((row for row in devices if row['id'] == device_id), None)
+    if selected is None:
+        raise ValueError('The device does not belong to the configured account device list.')
+    if selected['__typename'] not in ('SmartFlexVehicle', 'SmartFlexChargePoint'):
+        raise ValueError('Charging-session history requires a vehicle or charge-point registration.')
+    data = graphql_request(CHARGING_SESSIONS, {
+        'account': ACCOUNT, 'device': device_id, 'after': after, 'before': before,
+    }, token)
+    try:
+        returned = data['devices']
+        if not isinstance(returned, list) or len(returned) != 1 or returned[0]['id'] != device_id:
+            raise ValueError
+        page = returned[0]['chargingSessions']
+        edges, cursor = billing_page(page, after)
+        if len(edges) > 100:
+            raise ValueError
+        if cursor is not None:
+            next_time = parse_api_datetime(cursor)
+            if next_time is None or (after is not None and next_time <= parse_api_datetime(after)):
+                raise ValueError
+        records = []
+        for edge in edges:
+            row = edge['node']
+            start, end = parse_api_datetime(row['start']), parse_api_datetime(row['end'])
+            if start is None or end is None or end <= start or parse_api_datetime(edge['cursor']) is None:
+                raise ValueError
+            energy = row['energyAdded']
+            if energy is not None and (not isinstance(energy, dict) or 'value' not in energy
+                                       or not isinstance(energy.get('unit'), str) or not energy['unit']):
+                raise ValueError
+            records.append({'cursor': edge['cursor'], **{key: row.get(key) for key in (
+                '__typename', 'start', 'end', 'stateOfChargeChange', 'stateOfChargeFinal',
+                'energyAdded', 'chargingType', 'problems')}})
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise ValueError('Kraken returned incomplete charging-session data.') from None
+    return {'status': 'ok' if records else 'empty', 'source': 'Kraken devices.chargingSessions',
+            'retrieved_at': datetime.now(timezone.utc).isoformat(), 'device': selected,
+            'after': after, 'before': before, 'records': records, 'next_cursor': cursor,
+            'history_completeness': 'unknown; one upstream page, retention and boundary semantics unverified',
+            'energy_basis': 'Upstream energyAdded.value and unit; null means unknown, not zero.',
+            'billing_applicability': 'unverified; session costs are not retrieved'}
+
+
 if __name__ == '__main__':
     mcp.run(transport='streamable-http')

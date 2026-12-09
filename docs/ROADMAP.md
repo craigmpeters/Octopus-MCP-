@@ -6,7 +6,7 @@ This roadmap is prioritized, not a claim of completed features. Each phase shoul
 
 This service connects only to Octopus APIs. Home Assistant adapters, credentials and validation dependencies are out of scope, as clarified by the owner on 9 December 2026. PR #30 was closed unmerged. See [ADR-009](DECISIONS.md#adr-009--octopus-only-service).
 
-Next, investigate Kraken's device charging-session history: verify query arguments, pagination, available time bounds and energy semantics before proposing a read-only MCP tool. Device/dispatch access already works, but empty dispatch lists do not establish historical charging coverage. A broken charger integration may also leave session history empty or incomplete. Do not infer charging, missing energy or billed rates from absent records. This is an investigation target, not a claim that the account has session history.
+The [charging-session schema investigation](CHARGING_SESSIONS.md) verified DateTime pagination and explicit energy units. `intelligent_charging_sessions` now implements a single page of up to 100 records with account/device validation and synthetic tests. Review, deployment and authenticated session validation remain outstanding. Device/dispatch access already works, but empty dispatch lists do not establish historical charging coverage. A broken charger integration may also leave session history empty or incomplete. Do not infer charging, missing energy or billed rates from absent records. Boundary inclusivity, timestamp ties and retention remain unverified.
 
 ## Phase 0 — Baseline and deployment validation
 **Status:** Existing minimal implementation; live validation incomplete.

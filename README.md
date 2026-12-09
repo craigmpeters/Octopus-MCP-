@@ -53,6 +53,18 @@ These tools supply read-only evidence for Intelligent Octopus Go analysis. Dispa
 
 After deployment and refreshing the ChatGPT connection, try: “Use `intelligent_devices`, then show planned and completed dispatches for my charger. Distinguish account-wide records and flag unavailable data.” An empty result can validate access while leaving charging activity unverified.
 
+### Read Octopus charging-session history
+
+Call `intelligent_charging_sessions(device_id=...)` with a vehicle or charge-point registration from `intelligent_devices`. The tool checks membership in the configured account before reading one page of up to 100 sessions. Electricity-meter registrations do not support session history.
+
+Optional `after` and `before` accept timezone-aware ISO timestamps, not UK calendar dates. Kraken uses DateTime cursors here, unlike billing's opaque string cursors. For another page, pass `next_cursor` as `after`, keeping `device_id` and `before` unchanged. An empty page can still have a continuation. A repeated or backwards continuation fails the call. Preserve edge cursors and avoid double counting when combining pages; timestamp collisions and upstream boundary inclusivity have not been verified. These inputs do not promise all sessions overlapping a calendar-date window.
+
+Each record preserves session start/end, upstream session kind, `energyAdded.value` and its explicit `unit`, state-of-charge change/final values, and smart-session `chargingType` (`SMART` or `BOOST`) and problem type names where available. Public-session records may omit smart-specific fields. Null energy means unknown, not zero. Values are not converted to assumed kWh. Problem type names flag upstream issues without fetching detailed problem payloads.
+
+The result contains one page only; history retention and completeness remain unknown even after the final page. A broken charger integration may yield no useful history. Null/malformed connections and query failures are errors, distinct from successful empty history. Session energy is separate from planned dispatch energy and household import readings. Session costs are not fetched, and these records do not establish billed rates or off-peak eligibility.
+
+After deployment and refreshing the connection, try: “List my Intelligent devices, then retrieve one page of charging-session history for my charger. Report missing energy and any continuation.” Authenticated session access and non-empty session records still need live verification. [Schema investigation](docs/CHARGING_SESSIONS.md)
+
 ### Check monthly billing
 
 Ask `billing` for a `month` in `YYYY-MM` format, for example `{"month": "2026-10"}`. The tool lists bills issued to the configured Octopus account from 1 through 31 October inclusive. Each document retains its own coverage dates, which can cross calendar months. The search includes statements and invoices issued mid-month. An Electroverse bill can appear if Kraken exposes it as a billing document on this account. Documents billed separately by another provider are outside this search.
