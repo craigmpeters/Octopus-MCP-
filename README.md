@@ -39,6 +39,30 @@ Use the MCP responses as inputs to calculations in ChatGPT or Jupyter. The serve
 
 Use the supply-point direction and meter-selection status returned by `list_meters`. If a supply point has multiple meter candidates, the account API does not provide enough physical meter validity data to identify the current one safely. Meter data can be late or incomplete. Data uses London calendar dates, including daylight saving transitions. Consumption responses identify agreements overlapping the requested dates. Electricity consumption is reported in kWh. Gas units are resolved for the selected meter using Kraken GraphQL `consumptionUnits`; SMETS1 data is documented as kWh and SMETS2 as m³. If the unit lookup fails or omits a historical meter, the unit remains explicitly unknown. No gas conversion is applied. Standard tariff rates do not fully model Intelligent Octopus dispatch or other special rates: costs are estimates, not bills. The API does not identify separate car consumption from the household meter. This version does not retrieve EV dispatch slots or real-time usage.
 
+### Read Home Assistant solar-generation history
+
+`solar_generation(start_date, end_date)` reads the configured solar energy counter for up to 31 inclusive UK dates. It is optional: without any Home Assistant settings the tool returns `not_configured`, and Octopus tools continue to work. Partial or invalid configuration produces a tool error.
+
+Privately configure these environment variables on the Docker host (the example Compose file forwards them):
+
+| Variable | Value |
+| --- | --- |
+| `HOME_ASSISTANT_URL` | Fixed base URL reachable from the container, such as `https://ha.example.test`. A private HTTP address is supported on a trusted network; use HTTPS when available. |
+| `HOME_ASSISTANT_TOKEN` | Protected Home Assistant access token. Keep it out of Git, chats and logs. |
+| `HOME_ASSISTANT_SOLAR_ENTITY` | Exactly one verified solar-generation energy sensor, such as `sensor.example_solar_energy`. |
+
+The hostname must resolve from inside Docker; container `localhost` refers to the container itself. Use the existing private network route and TLS trust configuration. The adapter does not disable certificate verification. Home Assistant app reauthentication in ChatGPT is separate from this container configuration and does not supply its token. Use a dedicated Home Assistant user with the least permissions available; the token itself may permit writes even though this adapter only sends GET requests. Protect `.env`/Compose configuration from other host users and keep it outside source control.
+
+Choose the entity by checking its integration, recorded history, `device_class: energy`, `state_class: total` or `total_increasing`, and Wh/kWh units. Do not substitute instantaneous W/kW power or a grid-export entity for generation. The tool reports unsupported metadata without converting or inventing energy values.
+
+The response preserves raw `state` and energy metadata for each recorded sample. Its timestamp is Home Assistant's `last_updated` (falling back to `last_changed`), normalized to UTC. `current` is a separate current observation. The latest historical sample before the window and a sample exactly at its end are returned separately as `initial_sample_before_window` and `end_boundary_sample`. `records` contains only samples inside the half-open UTC window, sorted by timestamp. Only the configured entity and selected metadata are returned; callers cannot supply hosts, tokens or entity IDs.
+
+`quality` reports missing exact boundary samples, unavailable/non-numeric readings, unsupported energy metadata, metadata changes, duplicate timestamps and counter decreases/resets. History completeness remains explicitly unknown because recorder retention and sampling are not established. A successful empty history is `empty`; retrieval errors fail the call. Missing samples are not zero generation, and neither boundary samples nor a current reading prove complete history. The server does not interpolate, convert units or compute interval generation/self-consumption.
+
+Each call performs at most two GET requests with redirects disabled: current entity state and its filtered history. Responses are limited to 2 MiB each, 4 MiB total and fewer than 20,000 history samples. The request budget is 45 seconds with per-operation timeouts capped at 30 seconds and reduced to the remaining budget; a blocking operation can run until that timeout. Oversized/malformed results fail rather than return partial history. Narrow the dates if limits are reached. No service calls or device controls are exposed.
+
+After deployment and refreshing the MCP connection, query one day and compare the returned samples privately with Home Assistant history. Live source mapping and validation are still required. [Telemetry implementation and validation plan](docs/HOME_ASSISTANT_TELEMETRY.md)
+
 ### Read Intelligent Octopus devices and dispatches
 
 Call `intelligent_devices` to list device registrations, make/model, device type, simulation flag and Kraken's reported `status.currentState`. Then pass a returned `id` to `intelligent_dispatches(device_id=...)`. The server checks that the device belongs to the configured account before requesting dispatches. Re-registering a device changes its registration ID.

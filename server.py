@@ -8,6 +8,7 @@ from time import monotonic
 from urllib.parse import quote, urljoin
 from zoneinfo import ZoneInfo
 import httpx
+import home_assistant
 from mcp.server.fastmcp import FastMCP
 
 API = 'https://api.octopus.energy/v1/'
@@ -667,6 +668,17 @@ def billing(meter_point: str | None = None, day: str | None = None, agreement_id
     return {'status': 'ok', 'source': 'Kraken electricityAgreement.lineItems', **period,
             'agreement_id': selected, 'records': records, 'next_cursor': cursor,
             'amount_basis': 'Upstream netAmount; currency scale and final billed rate unverified.'}
+
+
+@mcp.tool()
+def solar_generation(start_date: str, end_date: str):
+    """Read configured Home Assistant solar energy-counter history for up to 31 UK dates.
+
+    Raw samples retain units, gaps and counter resets. Missing history is not zero
+    generation. The optional server-side entity mapping cannot be changed by callers.
+    """
+    start, end = uk_date_window(start_date, end_date)
+    return home_assistant.solar_history(start, end)
 
 
 INTELLIGENT_DEVICES = '''query IntelligentDevices($account: String!) {

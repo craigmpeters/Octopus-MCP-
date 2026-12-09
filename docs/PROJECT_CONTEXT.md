@@ -29,7 +29,7 @@ Build a personal, read-only-first Octopus Energy MCP service that helps answer:
 - `tariff_rates` currently reads standard unit rates and standing charges only; it is **not** a complete tariff comparison engine.
 - Docker deployment via GHCR on OpenMediaVault, accessed privately using an OpenAI Secure MCP Tunnel.
 - Targeted live checks have passed for multi-day import/export/gas consumption, published tariff discovery, an export-rate sample, and Intelligent device/dispatch query access. Empty dispatch results do not verify charging activity or billed prices. See [dated validation evidence and limitations](ROADMAP.md).
-- Existing implementation must be checked against current `main` before making assumptions. Home Assistant telemetry is the [selected next task](HOME_ASSISTANT_TELEMETRY.md); its adapter is not implemented.
+- Existing implementation must be checked against current `main` before making assumptions. The optional [Home Assistant solar adapter](HOME_ASSISTANT_TELEMETRY.md) has synthetic coverage; private entity mapping and live verification remain outstanding.
 
 ## Source of truth and working method
 

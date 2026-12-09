@@ -12,16 +12,18 @@ flowchart LR
     Host --> Service["FastMCP /mcp · container port 8000"]
     Service -->|Account, consumption, products and rates| REST[Octopus REST API]
     Service -->|Token exchange, gas units, billing and Intelligent data| Kraken[Kraken GraphQL API]
+    Service -->|Optional allowlisted state and history GETs| HA[Home Assistant REST API]
 ```
 
 The tunnel is configured separately by the operator. Compose publishes the container's `0.0.0.0:8000` listener on `127.0.0.1:8765`. FastMCP serves stateless Streamable HTTP with JSON responses. The application has no caller authentication. Any caller with network access to the listener can use the configured account, including peers that can reach the container directly. Meter ownership checks limit the selected meter to that account. The deployment guide covers tunnel setup and verification. [README](../README.md)
 
 ### Tool surface
 
-All eleven synchronous tools, their domain logic and the HTTP adapters live in [server.py](../server.py).
+Twelve synchronous tools are registered in [server.py](../server.py). The optional Home Assistant adapter lives in [home_assistant.py](../home_assistant.py); the Octopus domain logic and adapters remain in the server.
 
 | Tool | Data flow and result |
 | --- | --- |
+| `solar_generation` | Reads one server-configured Home Assistant solar energy entity and bounded history for UK dates. Returns raw samples and quality flags; no calculated interval energy. |
 | `intelligent_devices` | Queries configured-account Kraken device registrations and reported integration state; freshness remains unknown. |
 | `intelligent_dispatches` | Validates device ownership, then independently reads device-specific planned dispatches and account-wide completed dispatches (12-hour delay). Empty and unavailable sections differ. No billing rate is inferred. |
 | `billing` | Lists configured-account bills by calendar month of issue. With an import meter point, retrieves charge lines for a UK month or a legacy day query. |
@@ -56,4 +58,4 @@ The Python 3.12 image runs under UID/GID 65534. Compose sets a read-only filesys
 
 Extract modules incrementally as changes create a reason to do so. Keep tool registration in the server, isolate transport and credential handling in a client, and group meter selection, interval coverage, UK time windows, tariff discovery and rate normalization by responsibility. Share normalized models where callers need stable contracts. Future adapter work includes bounded retries for transient failures.
 
-A future optional Home Assistant adapter would supply allowlisted solar, EV charger and battery telemetry using protected, minimal-access credentials. Keep measured and inferred quantities distinct. Pricing and battery simulation belong in clients. Device control requires its own authorization and safety design. The roadmap tracks live verification and feature status. [Decisions](DECISIONS.md) · [Roadmap](ROADMAP.md)
+The optional Home Assistant adapter currently supplies one allowlisted solar-energy history source, pending private configuration and live validation. It uses a separately configured base URL and bearer token, disables redirects and bounds history responses. Unlike the Octopus REST adapter, its limits are two GETs, 2 MiB per response and 4 MiB total, fewer than 20,000 samples and a 45-second request budget. Unsupported metadata, counter decreases and missing boundaries remain explicit; history completeness is unknown. Charger and battery telemetry remain future work. Keep measured and inferred quantities distinct. Pricing and battery simulation belong in clients. Device control requires its own authorization and safety design. The roadmap tracks live verification and feature status. [Decisions](DECISIONS.md) · [Roadmap](ROADMAP.md)

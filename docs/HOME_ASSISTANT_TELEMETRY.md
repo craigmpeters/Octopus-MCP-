@@ -1,6 +1,6 @@
 # Next task: read-only solar-generation telemetry
 
-Status: selected for implementation; no adapter or live telemetry validation yet.
+Status: optional adapter implemented with synthetic transport tests; entity mapping and live telemetry validation remain outstanding. The connected Home Assistant app required reauthentication during development, so no live entity was selected.
 
 ## Purpose
 
@@ -13,6 +13,8 @@ Privately identify a generation energy entity with useful recorded history. Veri
 Confirm that the Docker host can reach the configured Home Assistant instance over the private network. Store its credential through deployment configuration, never in source or tool parameters. Home Assistant credential permissions need verification; do not describe a token as read-only unless the installation actually enforces that restriction. The adapter itself must issue read requests only.
 
 ## First adapter PR
+
+The implementation is in `home_assistant.py`, registered as `solar_generation` in `server.py`. Configuration and response fields are documented in the [deployment guide](../README.md#read-home-assistant-solar-generation-history). It returns raw history and quality flags, not derived energy intervals.
 
 - Keep Home Assistant optional: existing Octopus tools work without its configuration.
 - Configure a fixed base URL and an explicit allowlist mapping the solar-generation role to entity IDs. Callers cannot supply hosts, arbitrary entity IDs or tokens. Reject redirects before forwarding credentials and sanitize transport failures.

@@ -4,7 +4,7 @@ This roadmap is prioritized, not a claim of completed features. Each phase shoul
 
 ## Selected next task — Home Assistant solar-generation telemetry
 
-Start the optional read-only Home Assistant adapter with explicitly mapped solar-generation energy entities. Existing import/export readings provide the grid side of solar and battery analysis; measured generation is the next missing input. See the [implementation plan](HOME_ASSISTANT_TELEMETRY.md). Charger energy can follow when a suitable entity is verified. This task does not depend on restoring the Octopus charger connection.
+The optional read-only Home Assistant solar-generation adapter is implemented with synthetic tests. Private source mapping, review, deployment and live validation remain outstanding. Existing import/export readings provide the grid side of solar and battery analysis; measured generation is the next missing input. See the [implementation plan](HOME_ASSISTANT_TELEMETRY.md). Charger energy can follow when a suitable entity is verified. This task does not depend on restoring the Octopus charger connection.
 
 Before deployment, establish the available generation entities, their units and history, and a private server-to-Home-Assistant connection with a protected credential. Keep entity IDs and credentials out of Git. The first adapter PR should cover allowlisted reads, bounded history and explicit data-quality results. Client calculations and device controls remain outside this task. Tariff applicability remains open pending independent rate and billing evidence.
 

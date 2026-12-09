@@ -6,6 +6,10 @@ services:
     environment:
       OCTOPUS_ACCOUNT_NUMBER: "A-XXXXXXXX"
       OCTOPUS_API_KEY: "replace-with-your-api-key"
+      # Optional: configure privately in the Compose environment/.env file.
+      HOME_ASSISTANT_URL: "${HOME_ASSISTANT_URL:-}"
+      HOME_ASSISTANT_TOKEN: "${HOME_ASSISTANT_TOKEN:-}"
+      HOME_ASSISTANT_SOLAR_ENTITY: "${HOME_ASSISTANT_SOLAR_ENTITY:-}"
     ports:
       - "127.0.0.1:8765:8000"
     read_only: true
