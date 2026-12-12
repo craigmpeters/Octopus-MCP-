@@ -4,14 +4,14 @@ This roadmap is prioritized, not a claim of completed features. Each phase shoul
 
 ## Scope and next task — P0 Intelligent charging diagnostics
 
-**Priority: P0 — immediate next development work, ahead of other roadmap phases. Status: charging-session history in review; capability investigation ongoing.**
+**Priority: P0 — immediate next development work, ahead of other roadmap phases. Status: authenticated charging-session history verified. Capability investigation ongoing.**
 
 This service connects only to Octopus APIs. Home Assistant adapters, credentials and validation dependencies remain out of scope under [ADR-009](DECISIONS.md#adr-009--octopus-only-service). Keep the MCP read-only and leave financial calculations to clients.
 
 ### P0 — API discovery and charging diagnostics
 
-- [ ] Verify customer credential access to Kraken `SmartFlexChargePoint.chargingSessions`, `ocppConnection`, `ocppDetails`, and device alerts/status/capabilities/preferences/re-authentication fields. Check actual schema arguments, pagination, time bounds, units, permissions and failure semantics before implementation. Public schema visibility does not establish customer access.
-- [ ] Review and validate `intelligent_charging_sessions` (PR #32). The implementation retrieves one page of up to 100 sessions with upstream energy units, timestamp cursors and charging-problem type names. Authenticated access, retention and timestamp boundary behavior still need verification. Review customer availability of detailed error and truncation causes before requesting them. [Charging-session investigation](CHARGING_SESSIONS.md)
+- [ ] Verify customer credential access to Kraken `ocppConnection`, `ocppDetails`, and device alerts/status/capabilities/preferences/re-authentication fields. Check actual schema arguments, pagination, time bounds, units, permissions and failure semantics. Public schema visibility does not establish customer access.
+- [ ] Verify customer access to the new charging-error cause field. Authenticated history (PR #32) returned non-empty sessions with upstream energy units and problem type names. Retention and general timestamp boundary behavior remain unverified. [Charging-session investigation](CHARGING_SESSIONS.md)
 - [ ] Add `intelligent_device_diagnostics` for supported OCPP connectivity, device alerts, charging preferences, power output and freshness. Do not claim command acknowledgement or live connectivity unless directly supported.
 - [ ] Investigate Octopus `smartMeterTelemetry` for near-real-time demand; add `live_meter_demand` if available, with sample time, age, units and source. Whole-home demand is not device-level energy.
 - [ ] Validate privately using read-only customer credentials; record redacted capability results, including unsupported/unauthorized/empty/stale distinctions. Add synthetic tests for partial GraphQL responses, permissions, pagination, missing telemetry and account/device isolation.
