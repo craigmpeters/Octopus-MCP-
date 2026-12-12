@@ -18,10 +18,11 @@ The tunnel is configured separately by the operator. Compose publishes the conta
 
 ### Tool surface
 
-All eleven synchronous tools, their domain logic and the HTTP adapters live in [server.py](../server.py).
+All twelve synchronous tools, their domain logic and the HTTP adapters live in [server.py](../server.py).
 
 | Tool | Data flow and result |
 | --- | --- |
+| `intelligent_charging_sessions` | Reads one timestamp-cursor page of session history for an account-owned vehicle or charge point. Preserves energy units, session type and unknown values; billing applicability remains unverified. |
 | `intelligent_devices` | Queries configured-account Kraken device registrations and reported integration state; freshness remains unknown. |
 | `intelligent_dispatches` | Validates device ownership, then independently reads device-specific planned dispatches and account-wide completed dispatches (12-hour delay). Empty and unavailable sections differ. No billing rate is inferred. |
 | `billing` | Lists configured-account bills by calendar month of issue. With an import meter point, retrieves charge lines for a UK month or a legacy day query. |

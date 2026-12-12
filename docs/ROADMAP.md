@@ -4,17 +4,21 @@ This roadmap is prioritized, not a claim of completed features. Each phase shoul
 
 ## Scope and next task — P0 Intelligent charging diagnostics
 
-**Priority: P0 — immediate next development work, ahead of other roadmap phases. Status: planned / capability investigation.**
+**Priority: P0 — immediate next development work, ahead of other roadmap phases. Status: charging-session history in review; capability investigation ongoing.**
 
 This service connects only to Octopus APIs. Home Assistant adapters, credentials and validation dependencies remain out of scope under [ADR-009](DECISIONS.md#adr-009--octopus-only-service). Keep the MCP read-only and leave financial calculations to clients.
 
 ### P0 — API discovery and charging diagnostics
 
 - [ ] Verify customer credential access to Kraken `SmartFlexChargePoint.chargingSessions`, `ocppConnection`, `ocppDetails`, and device alerts/status/capabilities/preferences/re-authentication fields. Check actual schema arguments, pagination, time bounds, units, permissions and failure semantics before implementation. Public schema visibility does not establish customer access.
-- [ ] Add `intelligent_charging_sessions` for historical session outcomes, actual delivered energy, time bounds and documented failure reasons where available; investigate `SmartFlexChargingErrorCause` including communication failures, no charging, power discrepancy and third-party interference.
+- [ ] Review and validate `intelligent_charging_sessions` (PR #32). The implementation retrieves one page of up to 100 sessions with upstream energy units, timestamp cursors and charging-problem type names. Authenticated access, retention and timestamp boundary behavior still need verification. Review customer availability of detailed error and truncation causes before requesting them. [Charging-session investigation](CHARGING_SESSIONS.md)
 - [ ] Add `intelligent_device_diagnostics` for supported OCPP connectivity, device alerts, charging preferences, power output and freshness. Do not claim command acknowledgement or live connectivity unless directly supported.
 - [ ] Investigate Octopus `smartMeterTelemetry` for near-real-time demand; add `live_meter_demand` if available, with sample time, age, units and source. Whole-home demand is not device-level energy.
 - [ ] Validate privately using read-only customer credentials; record redacted capability results, including unsupported/unauthorized/empty/stale distinctions. Add synthetic tests for partial GraphQL responses, permissions, pagination, missing telemetry and account/device isolation.
+
+Public Kraken introspection on 12 December 2026 listed device status, alerts, preferences, capabilities, re-authentication state and charger power output in kW. The public schema did not list fields named `ocppConnection` or `ocppDetails`. Check those capabilities in an authorized customer context before relying on them. The documented charger power output field does not specify a sample timestamp or identify it as live measured output.
+
+The same schema listed `smartMeterTelemetry(deviceId: String!, start: DateTime, end: DateTime, grouping: TelemetryGrouping)`. It requires the smart meter's ESME or GSME device ID and retrieves data collected by its associated consumer access device (CAD). With only the ID it returns the latest available data. The documented `demand` is in W and `readAt` is the start of the interval for grouped responses. Customer access, CAD availability and sample freshness remain unverified. [Kraken query reference](https://developer.oegb-kraken.energy/graphql/reference/queries/)
 
 ### P1 — History and tariff evidence
 
