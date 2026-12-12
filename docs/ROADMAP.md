@@ -2,11 +2,34 @@
 
 This roadmap is prioritized, not a claim of completed features. Each phase should be a separately reviewable PR or small series of PRs.
 
-## Scope and next task — Octopus charging-session history
+## Scope and next task — P0 Intelligent charging diagnostics
 
-This service connects only to Octopus APIs. Home Assistant adapters, credentials and validation dependencies are out of scope, as clarified by the owner on 9 December 2026. PR #30 was closed unmerged. See [ADR-009](DECISIONS.md#adr-009--octopus-only-service).
+**Priority: P0 — immediate next development work, ahead of other roadmap phases. Status: planned / capability investigation.**
 
-Next, investigate Kraken's device charging-session history: verify query arguments, pagination, available time bounds and energy semantics before proposing a read-only MCP tool. Device/dispatch access already works, but empty dispatch lists do not establish historical charging coverage. A broken charger integration may also leave session history empty or incomplete. Do not infer charging, missing energy or billed rates from absent records. This is an investigation target, not a claim that the account has session history.
+This service connects only to Octopus APIs. Home Assistant adapters, credentials and validation dependencies remain out of scope under [ADR-009](DECISIONS.md#adr-009--octopus-only-service). Keep the MCP read-only and leave financial calculations to clients.
+
+### P0 — API discovery and charging diagnostics
+
+- [ ] Verify customer credential access to Kraken `SmartFlexChargePoint.chargingSessions`, `ocppConnection`, `ocppDetails`, and device alerts/status/capabilities/preferences/re-authentication fields. Check actual schema arguments, pagination, time bounds, units, permissions and failure semantics before implementation. Public schema visibility does not establish customer access.
+- [ ] Add `intelligent_charging_sessions` for historical session outcomes, actual delivered energy, time bounds and documented failure reasons where available; investigate `SmartFlexChargingErrorCause` including communication failures, no charging, power discrepancy and third-party interference.
+- [ ] Add `intelligent_device_diagnostics` for supported OCPP connectivity, device alerts, charging preferences, power output and freshness. Do not claim command acknowledgement or live connectivity unless directly supported.
+- [ ] Investigate Octopus `smartMeterTelemetry` for near-real-time demand; add `live_meter_demand` if available, with sample time, age, units and source. Whole-home demand is not device-level energy.
+- [ ] Validate privately using read-only customer credentials; record redacted capability results, including unsupported/unauthorized/empty/stale distinctions. Add synthetic tests for partial GraphQL responses, permissions, pagination, missing telemetry and account/device isolation.
+
+### P1 — History and tariff evidence
+
+- [ ] Investigate locally persisted Octopus-only dispatch snapshots (SQLite with a private persistent volume, configurable retention/polling, deduplication, rate-limit backoff and explicit observation gaps). Add `intelligent_dispatch_history` with separate planned, observed, completed and cancelled/unknown states; do not infer execution from snapshots.
+- [ ] Continue existing `applicableRates` investigation in [TARIFF_APPLICABILITY.md](TARIFF_APPLICABILITY.md); evaluate `agreementRates`, `gbrCostOfUsage` and `costOfUsage` for account-specific rate/billing evidence. Expose half-hourly inputs with household vs EV applicability, provenance, VAT/units, coverage and verification status; preserve client-side calculation policy.
+- [ ] Add a read-only `intelligent_charging_diagnose` summary correlating dispatch intent, session evidence, device state, meter demand and rate evidence. Unknowns remain null; distinguish measured, planned, inferred and billed data.
+- [ ] Consider `api_health` for freshness, upstream errors and rate-limit information.
+
+**Acceptance:** a client can investigate an active boost with no observed charging, retrieve historical sessions over explicit dates, and distinguish standard tariff bands from verified EV discounts; unsupported capabilities are explicitly reported. Preserve existing tool contracts; review CI and privately validate before marking complete.
+
+### Motivation and live evidence (2026-12-12)
+
+Authenticated MCP returned a non-empty planned BOOST dispatch while device state was BOOSTING. Completed dispatches remained empty (documented 12-hour lag and unknown historical coverage); daily billing lines were empty for 7–11 December. Consumption returned all 192 half-hour intervals for 7–10 December and none for 11 December. These observations establish neither physical charge delivery nor discounted billing. Four published EV/household rate bands were available. No household identifiers or raw responses are retained here.
+
+References: [UK Kraken GraphQL reference](https://developer.oegb-kraken.energy/graphql/reference/), [queries](https://developer.oegb-kraken.energy/graphql/reference/queries/), [SmartFlexChargePoint](https://developer.oegb-kraken.energy/graphql/reference/objects/smartflexchargepoint/), [charging error causes](https://developer.oegb-kraken.energy/graphql/reference/enums/smartflexchargingerrorcause/).
 
 ## Phase 0 — Baseline and deployment validation
 **Status:** Existing minimal implementation; live validation incomplete.
