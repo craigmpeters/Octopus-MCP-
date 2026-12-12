@@ -771,17 +771,21 @@ CHARGING_SESSIONS = '''query ChargingSessions($account: String!, $device: String
       pageInfo { hasNextPage endCursor }
       edges { cursor node { __typename start end stateOfChargeChange stateOfChargeFinal
         energyAdded { value unit }
-        ... on SmartFlexChargingSession { chargingType: type problems { __typename } }
+        ... on SmartFlexChargingSession { chargingType: type problems { ...ChargingProblemFields } }
       } }
     } }
     ... on SmartFlexChargePoint { chargingSessions(first: 100, after: $after, before: $before) {
       pageInfo { hasNextPage endCursor }
       edges { cursor node { __typename start end stateOfChargeChange stateOfChargeFinal
         energyAdded { value unit }
-        ... on SmartFlexChargingSession { chargingType: type problems { __typename } }
+        ... on SmartFlexChargingSession { chargingType: type problems { ...ChargingProblemFields } }
       } }
     } }
   }
+}
+fragment ChargingProblemFields on SmartFlexChargingProblem {
+  __typename
+  ... on SmartFlexChargingError { cause }
 }'''
 
 
@@ -792,6 +796,7 @@ def intelligent_charging_sessions(device_id: str, after: str | None = None,
 
     Get device_id from intelligent_devices. after/before are aware ISO timestamps,
     not UK calendar dates. Continue next_cursor as after, keeping device and before.
+    Charging problems include Kraken's cause code when the problem is a charging error.
     Missing history or energy is unknown, not zero. Sessions do not prove billed rates.
     """
     if not isinstance(device_id, str) or not device_id.strip() or len(device_id) > 256:

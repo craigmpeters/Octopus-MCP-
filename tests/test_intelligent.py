@@ -127,7 +127,10 @@ def test_session_energy_type_problems_and_timestamp_cursor(upstream):
     record = {'__typename': 'SmartFlexChargingSession', 'start': '2026-11-12T22:00Z',
               'end': '2026-11-12T23:00Z', 'energyAdded': {'value': '7.2', 'unit': 'KWH'},
               'chargingType': 'BOOST', 'stateOfChargeChange': None, 'stateOfChargeFinal': '80',
-              'problems': [{'__typename': 'SyntheticProblem'}]}
+              'problems': [
+                  {'__typename': 'SmartFlexChargingError', 'cause': 'COMMUNICATION_ERROR'},
+                  {'__typename': 'SmartFlexChargingTruncation'},
+              ]}
     session_page(upstream, [{'cursor': record['start'], 'node': record}], True, record['start'])
     result = server.intelligent_charging_sessions('charger', before='2026-12-01T00:00Z')
     assert result['records'][0]['energyAdded'] == record['energyAdded']
@@ -137,7 +140,10 @@ def test_session_energy_type_problems_and_timestamp_cursor(upstream):
     request = upstream[1][-1]
     assert str(request.url) == server.GRAPHQL_API
     assert request.headers['Authorization'] == 'token'
-    assert json.loads(request.content)['variables'] == {
+    payload = json.loads(request.content)
+    assert '... on SmartFlexChargingError { cause }' in payload['query']
+    assert payload['query'].count('problems { ...ChargingProblemFields }') == 2
+    assert payload['variables'] == {
         'account': 'account', 'device': 'charger', 'after': None, 'before': '2026-12-01T00:00Z'}
 
 
