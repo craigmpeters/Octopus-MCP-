@@ -14,7 +14,11 @@ The exact implemented GraphQL query was sent without credentials using synthetic
 
 ## Implemented boundary
 
-`intelligent_charging_sessions` validates timestamp input before network access, discovers account-owned devices, rejects unsupported registrations, and reads one page. Returned device identity must match. Invalid intervals, malformed connections and missing/nonadvancing continuations fail visibly. Successful empty pages remain empty and may have a continuation. It preserves source units and null values and performs no pricing or session-energy allocation. [Usage](../README.md#read-octopus-charging-session-history)
+`intelligent_charging_sessions` validates timestamp input before network access, discovers account-owned devices, rejects unsupported registrations, and reads one page. Returned device identity must match. Invalid intervals, malformed connections and continuations outside the supplied bounds fail visibly. Successful empty pages remain empty and may have a continuation. It preserves source units and null values and performs no pricing or session-energy allocation. [Usage](../README.md#read-octopus-charging-session-history)
+
+## Charging problem details (2026-12-12)
+
+Public introspection lists two possible types for `SmartFlexChargingProblem`. `SmartFlexChargingError.cause` returns a possible cause such as `COMMUNICATION_ERROR`, `NO_CHARGING`, `POWER_DISCREPANCY` or `THIRD_PARTY_CHARGING_INTERFERENCE`. `SmartFlexChargingTruncation.truncationCause` describes why a session was shortened. The implementation requests only the problem type names. Customer access to these details remains unverified. [Error causes](https://developer.oegb-kraken.energy/graphql/reference/enums/smartflexchargingerrorcause/)
 
 ## Live verification still needed
 

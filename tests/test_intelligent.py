@@ -187,9 +187,19 @@ def test_session_null_connection_is_not_empty(upstream):
         server.intelligent_charging_sessions('charger')
 
 
+@pytest.mark.parametrize('cursor', ['2026-01-01T01:00:00+01:00', '2026-01-02T00:00Z'])
+def test_session_continuation_must_precede_upper_bound(upstream, cursor):
+    session_page(upstream, more=True, cursor=cursor)
+    with pytest.raises(ValueError, match='incomplete charging-session'):
+        server.intelligent_charging_sessions('charger', before='2026-01-01T00:00Z')
+
+
 def test_session_query_error_is_sanitized(upstream):
     session_page(upstream)
-    upstream[0]['ChargingSessions'] = {'errors': [{'message': 'private upstream details'}]}
+    upstream[0]['ChargingSessions'] = {
+        'data': upstream[0]['ChargingSessions'],
+        'errors': [{'message': 'private upstream details'}],
+    }
     with pytest.raises(ValueError, match='^Unable to retrieve Octopus GraphQL metadata$'):
         server.intelligent_charging_sessions('charger')
 

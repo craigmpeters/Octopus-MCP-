@@ -797,14 +797,13 @@ def intelligent_charging_sessions(device_id: str, after: str | None = None,
     if not isinstance(device_id, str) or not device_id.strip() or len(device_id) > 256:
         raise ValueError('Provide a device_id from intelligent_devices.')
     for value in (after, before):
-        if value is not None:
-            if not isinstance(value, str) or not value or len(value) > 128:
-                raise ValueError('Session bounds must be timezone-aware ISO timestamps.')
-            try:
-                parse_api_datetime(value)
-            except ValueError:
-                raise ValueError('Session bounds must be timezone-aware ISO timestamps.') from None
-    if after is not None and before is not None and parse_api_datetime(after) >= parse_api_datetime(before):
+        if value is not None and (not isinstance(value, str) or not value or len(value) > 128):
+            raise ValueError('Session bounds must be timezone-aware ISO timestamps.')
+    try:
+        after_time, before_time = parse_api_datetime(after), parse_api_datetime(before)
+    except ValueError:
+        raise ValueError('Session bounds must be timezone-aware ISO timestamps.') from None
+    if after_time is not None and before_time is not None and after_time >= before_time:
         raise ValueError('Session after must precede before.')
     token = graphql_token()
     devices = intelligent_device_rows(token)
@@ -826,7 +825,8 @@ def intelligent_charging_sessions(device_id: str, after: str | None = None,
             raise ValueError
         if cursor is not None:
             next_time = parse_api_datetime(cursor)
-            if next_time is None or (after is not None and next_time <= parse_api_datetime(after)):
+            if ((after_time is not None and next_time <= after_time)
+                    or (before_time is not None and next_time >= before_time)):
                 raise ValueError
         records = []
         for edge in edges:
